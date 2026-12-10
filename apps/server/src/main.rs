@@ -29,19 +29,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database_url = env::var("ELARUMI_DATABASE_URL")
         .unwrap_or_else(|_| "sqlite://elarumi.db?mode=rwc".to_owned());
     let keys = ApiKeyStore::connect(&database_url).await?;
-    let admin_token = env::var("ELARUMI_ADMIN_TOKEN").ok()
+    let admin_token = env::var("ELARUMI_ADMIN_TOKEN")
+        .ok()
         .filter(|token| !token.trim().is_empty());
 
     let mut registry = ProviderRegistry::new();
-    if let Some(key) = env::var("OPENAI_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
+    if let Some(key) = env::var("OPENAI_API_KEY")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    {
         registry.register(OpenAiCompatibleProvider::new(
             "openai",
             "https://api.openai.com/v1",
             key,
-            vec!["gpt-4.1".into(), "gpt-4.1-mini".into(), "gpt-4o-mini".into()],
+            vec![
+                "gpt-4.1".into(),
+                "gpt-4.1-mini".into(),
+                "gpt-4o-mini".into(),
+            ],
         ));
     }
-    if let Some(key) = env::var("DEEPSEEK_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
+    if let Some(key) = env::var("DEEPSEEK_API_KEY")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    {
         registry.register(OpenAiCompatibleProvider::new(
             "deepseek",
             "https://api.deepseek.com",
@@ -49,10 +60,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             vec!["deepseek-chat".into(), "deepseek-reasoner".into()],
         ));
     }
-    if let Some(key) = env::var("ANTHROPIC_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
+    if let Some(key) = env::var("ANTHROPIC_API_KEY")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    {
         registry.register(AnthropicProvider::new(
             key,
-            vec!["claude-sonnet-4-5-20250929".into(), "claude-haiku-4-5-20251001".into()],
+            vec![
+                "claude-sonnet-4-5-20250929".into(),
+                "claude-haiku-4-5-20251001".into(),
+            ],
         ));
     }
 
