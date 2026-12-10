@@ -7,6 +7,8 @@ rust-version.workspace = true
 
 [dependencies]
 axum.workspace = true
+elarumi-auth.workspace = true
+axum.workspace = true
 elarumi-gateway.workspace = true
 elarumi-providers.workspace = true
 tokio.workspace = true
