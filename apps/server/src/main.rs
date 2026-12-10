@@ -33,7 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .filter(|token| !token.trim().is_empty());
 
     let mut registry = ProviderRegistry::new();
-    if let Ok(key) = env::var("OPENAI_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
+    if let Some(key) = env::var("OPENAI_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
         registry.register(OpenAiCompatibleProvider::new(
             "openai",
             "https://api.openai.com/v1",
@@ -41,7 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             vec!["gpt-4.1".into(), "gpt-4.1-mini".into(), "gpt-4o-mini".into()],
         ));
     }
-    if let Ok(key) = env::var("DEEPSEEK_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
+    if let Some(key) = env::var("DEEPSEEK_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
         registry.register(OpenAiCompatibleProvider::new(
             "deepseek",
             "https://api.deepseek.com",
@@ -49,7 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             vec!["deepseek-chat".into(), "deepseek-reasoner".into()],
         ));
     }
-    if let Ok(key) = env::var("ANTHROPIC_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
+    if let Some(key) = env::var("ANTHROPIC_API_KEY").ok().filter(|value| !value.trim().is_empty()) {
         registry.register(AnthropicProvider::new(
             key,
             vec!["claude-sonnet-4-5-20250929".into(), "claude-haiku-4-5-20251001".into()],
