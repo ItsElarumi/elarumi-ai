@@ -34,7 +34,9 @@ pub struct ApiKeyStore {
 
 impl ApiKeyStore {
     pub async fn connect(database_url: &str) -> Result<Self, AuthError> {
-        let pool = SqlitePool::connect(database_url).await?;
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(if database_url == "sqlite::memory:" { 1 } else { 5 })
+            .connect(database_url).await?;
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS api_keys (
                 id TEXT PRIMARY KEY,
