@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use elarumi_core::{
-    ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, MessageRole,
-    ModelInfo, TokenUsage,
+    ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, MessageRole, ModelInfo,
+    TokenUsage,
 };
 use serde_json::{Value, json};
 
@@ -54,12 +54,7 @@ impl ChatProvider for AnthropicProvider {
         let system = request
             .messages
             .iter()
-            .filter(|message| {
-                matches!(
-                    message.role,
-                    MessageRole::System | MessageRole::Developer
-                )
-            })
+            .filter(|message| matches!(message.role, MessageRole::System | MessageRole::Developer))
             .map(|message| message.content.as_str())
             .collect::<Vec<_>>()
             .join("\n\n");
