@@ -1,6 +1,6 @@
 //! Provider abstraction and in-process registry.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use elarumi_core::{ChatCompletionRequest, ChatCompletionResponse, ModelInfo};
