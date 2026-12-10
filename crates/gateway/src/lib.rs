@@ -44,16 +44,21 @@ async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
         StatusCode::SERVICE_UNAVAILABLE
     };
 
-    (status, Json(json!({
-        "status": if count > 0 { "ready" } else { "no_providers_configured" },
-        "provider_count": count
-    })))
+    (
+        status,
+        Json(json!({
+            "status": if count > 0 { "ready" } else { "no_providers_configured" },
+            "provider_count": count
+        })),
+    )
 }
 
-async fn models(
-    State(state): State<AppState>,
-) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let data = state.providers.list_models().await.map_err(internal_error)?;
+async fn models(State(state): State<AppState>) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let data = state
+        .providers
+        .list_models()
+        .await
+        .map_err(internal_error)?;
     Ok(Json(json!({
         "object": "list",
         "data": data
@@ -83,9 +88,7 @@ async fn chat_completions(
     Ok(Json(response))
 }
 
-fn internal_error(
-    error: impl std::fmt::Display,
-) -> (StatusCode, Json<Value>) {
+fn internal_error(error: impl std::fmt::Display) -> (StatusCode, Json<Value>) {
     tracing::error!(error = %error, "gateway request failed");
     (
         StatusCode::BAD_GATEWAY,
