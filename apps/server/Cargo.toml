@@ -1,0 +1,13 @@
+[package]
+name = "elarumi-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+elarumi-gateway.workspace = true
+elarumi-providers.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
