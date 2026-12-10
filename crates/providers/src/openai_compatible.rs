@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use elarumi_core::{
-    ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, MessageRole,
-    ModelInfo, TokenUsage,
+    ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, MessageRole, ModelInfo,
+    TokenUsage,
 };
 use serde_json::{Value, json};
 
@@ -100,9 +100,7 @@ impl ChatProvider for OpenAiCompatibleProvider {
             TokenUsage {
                 prompt_tokens: input,
                 completion_tokens: output,
-                total_tokens: usage["total_tokens"]
-                    .as_u64()
-                    .unwrap_or(input + output),
+                total_tokens: usage["total_tokens"].as_u64().unwrap_or(input + output),
             }
         });
 
