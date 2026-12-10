@@ -31,9 +31,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     axum_serve(listener, app(providers)).await
 }
 
-async fn axum_serve(
-    listener: TcpListener,
-    router: axum::Router,
-) -> Result<(), std::io::Error> {
+async fn axum_serve(listener: TcpListener, router: axum::Router) -> Result<(), std::io::Error> {
     axum::serve(listener, router).await
 }
