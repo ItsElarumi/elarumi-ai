@@ -10,7 +10,7 @@ use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State},
     http::{HeaderMap, StatusCode, header},
-    routing::{get, post, delete},
+    routing::{delete, get, post},
 };
 use elarumi_auth::{ApiKeyStore, AuthError};
 use elarumi_core::{ChatCompletionRequest, ChatCompletionResponse};
@@ -36,7 +36,11 @@ struct RateLimiter {
 
 impl RateLimiter {
     fn new(limit: u32, window: Duration) -> Self {
-        Self { buckets: Mutex::new(HashMap::new()), limit, window }
+        Self {
+            buckets: Mutex::new(HashMap::new()),
+            limit,
+            window,
+        }
     }
 
     fn check(&self, identity: &str) -> bool {
@@ -52,7 +56,9 @@ impl RateLimiter {
         if now.duration_since(bucket.0) >= self.window {
             *bucket = (now, 0);
         }
-        if bucket.1 >= self.limit { return false; }
+        if bucket.1 >= self.limit {
+            return false;
+        }
         bucket.1 += 1;
         true
     }
@@ -92,11 +98,19 @@ async fn health() -> Json<Value> {
 
 async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     let count = state.providers.provider_count();
-    let status = if count > 0 { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
-    (status, Json(json!({
-        "status": if count > 0 { "ready" } else { "no_providers_configured" },
-        "provider_count": count
-    })))
+    let status = if count > 0 {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+
+    (
+        status,
+        Json(json!({
+            "status": if count > 0 { "ready" } else { "no_providers_configured" },
+            "provider_count": count
+        })),
+    )
 }
 
 async fn models(
@@ -115,13 +129,26 @@ async fn chat_completions(
 ) -> Result<Json<ChatCompletionResponse>, (StatusCode, Json<Value>)> {
     authenticate_request(&state, &headers).await?;
     if request.stream.unwrap_or(false) {
-        return Err(api_error(StatusCode::NOT_IMPLEMENTED, "streaming_not_implemented",
-            "Streaming is not enabled in this build yet.".to_owned()));
+        return Err(api_error(
+            StatusCode::NOT_IMPLEMENTED,
+            "streaming_not_implemented",
+            "Streaming is not enabled in this build yet.".to_owned(),
+        ));
     }
-    let provider = state.providers.provider_for_model(&request.model).ok_or_else(|| {
-        api_error(StatusCode::SERVICE_UNAVAILABLE, "model_unavailable",
-            format!("No configured provider supports model '{}'.", request.model))
-    })?;
+
+    let provider = state
+        .providers
+        .provider_for_model(&request.model)
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "model_unavailable",
+                format!(
+                    "No configured provider supports model '{}'.",
+                    request.model
+                ),
+            )
+        })?;
     let response = provider.complete(request).await.map_err(internal_error)?;
     Ok(Json(response))
 }
@@ -134,17 +161,24 @@ async fn create_key(
     require_admin(&state, &headers)?;
     let name = request.name.trim();
     if name.is_empty() || name.len() > 80 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "invalid_key_name",
-            "Key name must contain between 1 and 80 bytes.".to_owned()));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_key_name",
+            "Key name must contain between 1 and 80 bytes.".to_owned(),
+        ));
     }
+
     let issued = state.keys.issue(name).await.map_err(internal_error)?;
-    Ok((StatusCode::CREATED, Json(json!({
-        "id": issued.record.id,
-        "name": issued.record.name,
-        "created_at": issued.record.created_at,
-        "key": issued.secret,
-        "warning": "This secret is shown once. Store it securely."
-    }))))
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "id": issued.record.id,
+            "name": issued.record.name,
+            "created_at": issued.record.created_at,
+            "key": issued.secret,
+            "warning": "This secret is shown once. Store it securely."
+        })),
+    ))
 }
 
 async fn list_keys(
@@ -153,12 +187,17 @@ async fn list_keys(
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     require_admin(&state, &headers)?;
     let keys = state.keys.list().await.map_err(internal_error)?;
-    let data = keys.into_iter().map(|key| json!({
-        "id": key.id,
-        "name": key.name,
-        "created_at": key.created_at,
-        "revoked_at": key.revoked_at
-    })).collect::<Vec<_>>();
+    let data = keys
+        .into_iter()
+        .map(|key| {
+            json!({
+                "id": key.id,
+                "name": key.name,
+                "created_at": key.created_at,
+                "revoked_at": key.revoked_at
+            })
+        })
+        .collect::<Vec<_>>();
     Ok(Json(json!({ "data": data })))
 }
 
@@ -169,8 +208,11 @@ async fn revoke_key(
 ) -> Result<StatusCode, (StatusCode, Json<Value>)> {
     require_admin(&state, &headers)?;
     state.keys.revoke(&id).await.map_err(|error| match error {
-        AuthError::NotFound => api_error(StatusCode::NOT_FOUND, "key_not_found",
-            "Active API key was not found.".to_owned()),
+        AuthError::NotFound => api_error(
+            StatusCode::NOT_FOUND,
+            "key_not_found",
+            "Active API key was not found.".to_owned(),
+        ),
         other => internal_error(other),
     })?;
     Ok(StatusCode::NO_CONTENT)
@@ -180,32 +222,50 @@ async fn authenticate_request(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(), (StatusCode, Json<Value>)> {
-    let secret = headers.get("x-api-key").and_then(|value| value.to_str().ok());
+    let secret = headers
+        .get("x-api-key")
+        .and_then(|value| value.to_str().ok());
     let Some(secret) = secret else {
         if !state.limiter.check("unauthenticated") {
-            return Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
-                "Too many unauthenticated requests.".to_owned()));
+            return Err(api_error(
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limit_exceeded",
+                "Too many unauthenticated requests.".to_owned(),
+            ));
         }
-        return Err(api_error(StatusCode::UNAUTHORIZED, "authentication_required",
-            "A valid x-api-key header is required.".to_owned()));
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "authentication_required",
+            "A valid x-api-key header is required.".to_owned(),
+        ));
     };
+
     match state.keys.authenticate(secret).await {
         Ok(true) => {
             let identity = format!("{:x}", Sha256::digest(secret.as_bytes()));
             if state.limiter.check(&identity) {
                 Ok(())
             } else {
-                Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
-                    "Request limit exceeded. Try again shortly.".to_owned()))
+                Err(api_error(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "rate_limit_exceeded",
+                    "Request limit exceeded. Try again shortly.".to_owned(),
+                ))
             }
         }
         Ok(false) => {
             if !state.limiter.check("unauthenticated") {
-                return Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
-                    "Too many unauthenticated requests.".to_owned()));
+                return Err(api_error(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "rate_limit_exceeded",
+                    "Too many unauthenticated requests.".to_owned(),
+                ));
             }
-            Err(api_error(StatusCode::UNAUTHORIZED, "invalid_api_key",
-                "The supplied API key is invalid or revoked.".to_owned()))
+            Err(api_error(
+                StatusCode::UNAUTHORIZED,
+                "invalid_api_key",
+                "The supplied API key is invalid or revoked.".to_owned(),
+            ))
         }
         Err(error) => Err(internal_error(error)),
     }
@@ -216,29 +276,51 @@ fn require_admin(
     headers: &HeaderMap,
 ) -> Result<(), (StatusCode, Json<Value>)> {
     let Some(expected) = state.admin_token.as_deref() else {
-        return Err(api_error(StatusCode::SERVICE_UNAVAILABLE, "admin_disabled",
-            "API-key administration is disabled because no admin token is configured.".to_owned()));
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "admin_disabled",
+            "API-key administration is disabled because no admin token is configured."
+                .to_owned(),
+        ));
     };
-    let supplied = headers.get(header::AUTHORIZATION)
+
+    let supplied = headers
+        .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .unwrap_or("");
     let matches = supplied.as_bytes().len() == expected.as_bytes().len()
         && bool::from(supplied.as_bytes().ct_eq(expected.as_bytes()));
-    if matches { Ok(()) } else {
-        Err(api_error(StatusCode::UNAUTHORIZED, "admin_authentication_required",
-            "Valid administrator bearer token required.".to_owned()))
+
+    if matches {
+        Ok(())
+    } else {
+        Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "admin_authentication_required",
+            "Valid administrator bearer token required.".to_owned(),
+        ))
     }
 }
 
-fn api_error(status: StatusCode, kind: &str, message: String) -> (StatusCode, Json<Value>) {
-    (status, Json(json!({ "error": { "type": kind, "message": message } })))
+fn api_error(
+    status: StatusCode,
+    kind: &str,
+    message: String,
+) -> (StatusCode, Json<Value>) {
+    (
+        status,
+        Json(json!({ "error": { "type": kind, "message": message } })),
+    )
 }
 
 fn internal_error(error: impl std::fmt::Display) -> (StatusCode, Json<Value>) {
     tracing::error!(error = %error, "gateway request failed");
-    api_error(StatusCode::BAD_GATEWAY, "upstream_error",
-        "The request could not be completed.".to_owned())
+    api_error(
+        StatusCode::BAD_GATEWAY,
+        "upstream_error",
+        "The request could not be completed.".to_owned(),
+    )
 }
 
 #[cfg(test)]
