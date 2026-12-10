@@ -3,9 +3,7 @@ use std::{env, net::SocketAddr, sync::Arc};
 use elarumi_auth::ApiKeyStore;
 use elarumi_gateway::app;
 use elarumi_providers::{
-    ProviderRegistry,
-    anthropic::AnthropicProvider,
-    openai_compatible::OpenAiCompatibleProvider,
+    ProviderRegistry, anthropic::AnthropicProvider, openai_compatible::OpenAiCompatibleProvider,
 };
 use tokio::net::TcpListener;
 use tracing::info;
