@@ -118,7 +118,11 @@ async fn models(
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     authenticate_request(&state, &headers).await?;
-    let data = state.providers.list_models().await.map_err(internal_error)?;
+    let data = state
+        .providers
+        .list_models()
+        .await
+        .map_err(internal_error)?;
     Ok(Json(json!({ "object": "list", "data": data })))
 }
 
@@ -143,10 +147,7 @@ async fn chat_completions(
             api_error(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "model_unavailable",
-                format!(
-                    "No configured provider supports model '{}'.",
-                    request.model
-                ),
+                format!("No configured provider supports model '{}'.", request.model),
             )
         })?;
     let response = provider.complete(request).await.map_err(internal_error)?;
@@ -271,16 +272,12 @@ async fn authenticate_request(
     }
 }
 
-fn require_admin(
-    state: &AppState,
-    headers: &HeaderMap,
-) -> Result<(), (StatusCode, Json<Value>)> {
+fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
     let Some(expected) = state.admin_token.as_deref() else {
         return Err(api_error(
             StatusCode::SERVICE_UNAVAILABLE,
             "admin_disabled",
-            "API-key administration is disabled because no admin token is configured."
-                .to_owned(),
+            "API-key administration is disabled because no admin token is configured.".to_owned(),
         ));
     };
 
@@ -303,11 +300,7 @@ fn require_admin(
     }
 }
 
-fn api_error(
-    status: StatusCode,
-    kind: &str,
-    message: String,
-) -> (StatusCode, Json<Value>) {
+fn api_error(status: StatusCode, kind: &str, message: String) -> (StatusCode, Json<Value>) {
     (
         status,
         Json(json!({ "error": { "type": kind, "message": message } })),
