@@ -8,8 +8,8 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    extract::{DefaultBodyLimit, Path, State},
+    http::{HeaderMap, StatusCode, header},
     routing::{get, post, delete},
 };
 use elarumi_auth::{ApiKeyStore, AuthError};
@@ -82,6 +82,7 @@ pub fn app(
         .route("/v1/chat/completions", post(chat_completions))
         .route("/v1/admin/keys", get(list_keys).post(create_key))
         .route("/v1/admin/keys/{id}", delete(revoke_key))
+        .layer(DefaultBodyLimit::max(1_048_576))
         .with_state(state)
 }
 
@@ -113,6 +114,10 @@ async fn chat_completions(
     Json(request): Json<ChatCompletionRequest>,
 ) -> Result<Json<ChatCompletionResponse>, (StatusCode, Json<Value>)> {
     authenticate_request(&state, &headers).await?;
+    if request.stream.unwrap_or(false) {
+        return Err(api_error(StatusCode::NOT_IMPLEMENTED, "streaming_not_implemented",
+            "Streaming is not enabled in this build yet.".to_owned()));
+    }
     let provider = state.providers.provider_for_model(&request.model).ok_or_else(|| {
         api_error(StatusCode::SERVICE_UNAVAILABLE, "model_unavailable",
             format!("No configured provider supports model '{}'.", request.model))
@@ -177,7 +182,10 @@ async fn authenticate_request(
 ) -> Result<(), (StatusCode, Json<Value>)> {
     let secret = headers.get("x-api-key").and_then(|value| value.to_str().ok());
     let Some(secret) = secret else {
-        let _ = state.limiter.check("unauthenticated");
+        if !state.limiter.check("unauthenticated") {
+            return Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
+                "Too many unauthenticated requests.".to_owned()));
+        }
         return Err(api_error(StatusCode::UNAUTHORIZED, "authentication_required",
             "A valid x-api-key header is required.".to_owned()));
     };
