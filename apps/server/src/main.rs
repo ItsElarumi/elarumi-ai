@@ -28,7 +28,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     info!(%address, "Elarumi AI server listening");
     info!("No provider adapters registered; inference requests will be unavailable.");
 
-    axum_serve(listener, app(providers)).await
+    axum_serve(listener, app(providers)).await?;
+    Ok(())
 }
 
 async fn axum_serve(listener: TcpListener, router: axum::Router) -> Result<(), std::io::Error> {
