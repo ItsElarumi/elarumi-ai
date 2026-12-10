@@ -77,10 +77,8 @@ impl ApiKeyStore {
     }
 
     pub async fn authenticate(&self, secret: &str) -> Result<bool, AuthError> {
-        let row = sqlx::query(
-            "SELECT id FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL",
-        )
-        .bind(digest_key(secret))
+        let row = sqlx::query("SELECT id FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL")
+            .bind(digest_key(secret))
         .fetch_optional(&self.pool)
         .await?;
         Ok(row.is_some())
