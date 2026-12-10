@@ -189,15 +189,24 @@ async fn authenticate_request(
         return Err(api_error(StatusCode::UNAUTHORIZED, "authentication_required",
             "A valid x-api-key header is required.".to_owned()));
     };
-    let identity = format!("{:x}", Sha256::digest(secret.as_bytes()));
-    if !state.limiter.check(&identity) {
-        return Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
-            "Request limit exceeded. Try again shortly.".to_owned()));
-    }
     match state.keys.authenticate(secret).await {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(api_error(StatusCode::UNAUTHORIZED, "invalid_api_key",
-            "The supplied API key is invalid or revoked.".to_owned())),
+        Ok(true) => {
+            let identity = format!("{:x}", Sha256::digest(secret.as_bytes()));
+            if state.limiter.check(&identity) {
+                Ok(())
+            } else {
+                Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
+                    "Request limit exceeded. Try again shortly.".to_owned()))
+            }
+        }
+        Ok(false) => {
+            if !state.limiter.check("unauthenticated") {
+                return Err(api_error(StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded",
+                    "Too many unauthenticated requests.".to_owned()));
+            }
+            Err(api_error(StatusCode::UNAUTHORIZED, "invalid_api_key",
+                "The supplied API key is invalid or revoked.".to_owned()))
+        }
         Err(error) => Err(internal_error(error)),
     }
 }
