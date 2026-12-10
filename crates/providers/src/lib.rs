@@ -1,4 +1,7 @@
-//! Provider abstraction and in-process registry.
+//! Provider abstraction, adapters, and in-process registry.
+
+pub mod anthropic;
+pub mod openai_compatible;
 
 use std::sync::Arc;
 

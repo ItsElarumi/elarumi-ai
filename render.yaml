@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: elarumi-ai
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: ELARUMI_HOST
+        value: 0.0.0.0
+      - key: ELARUMI_PORT
+        value: 10000
+      - key: ELARUMI_DATABASE_URL
+        value: sqlite:///var/data/elarumi.db?mode=rwc
+      - key: ELARUMI_ADMIN_TOKEN
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+    disk:
+      name: elarumi-ai-data
+      mountPath: /var/data
+      sizeGB: 1
